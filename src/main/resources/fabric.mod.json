@@ -1,0 +1,5 @@
+{ "schemaVersion": 1, "id": "speedrun_roulette", "version": "${version}", "name": "Speedrun Roulette",
+  "description": "Random roulette challenges for speedrunning.", "authors": ["SubToFeralsloth11"], "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.roulette.RouletteMod"] },
+  "depends": { "fabricloader": ">=0.9", "fabric": "*", "minecraft": "1.16.x" } }
