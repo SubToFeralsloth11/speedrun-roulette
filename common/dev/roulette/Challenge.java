@@ -20,6 +20,8 @@ public final class Challenge {
     public final Category category;
     public final int difficulty; // 1 easy .. 3 hard
     public final Condition condition;
+    /** Optional action when the challenge becomes active (e.g. spawn mobs for survive challenges). */
+    public java.util.function.Consumer<Object> onStart;
 
     public Challenge(String id, String name, String description, Category category, int difficulty, Condition condition) {
         this.id = id; this.name = name; this.description = description;

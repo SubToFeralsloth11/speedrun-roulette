@@ -38,7 +38,8 @@ public final class Fx {
         if (RunManager.completeId != seenComplete) {
             seenComplete = RunManager.completeId;
             sfx.play("complete", 1f);
-            banner("CHALLENGE COMPLETE!", shown != null ? shown.name : "", 0xFF5CFF7A);
+            String sub = shown != null ? shown.name + " in " + RunManager.formatTime(RunManager.lastChallengeTicks) : "";
+            banner(RunManager.lastWasBest ? "NEW BEST TIME!" : "CHALLENGE COMPLETE!", sub, RunManager.lastWasBest ? 0xFFFFD34D : 0xFF5CFF7A);
             burst(c.screenW() / 2f, c.screenH() * 0.34f, 90, 7f, -1);
             cannon(0, c.screenH() * 0.55f, 1, 70);
             cannon(c.screenW(), c.screenH() * 0.55f, -1, 70);
@@ -304,6 +305,19 @@ public final class Fx {
             c.text(key("F6") + " §7New run", x + 8, y + 53, 0xFFFFFFFF);
             return;
         }
+        if (st == RunManager.State.WAITING) {
+            Challenge d = shown;
+            int accent = 0xFF5CFF7A;
+            panel(c, x, y, w, 58, accent, 1f);
+            glowText(c, "✔ CHALLENGE COMPLETE", x + 8, y + 6, accent, 1);
+            if (d != null) c.text("§f" + trim(c, d.name, w - 16), x + 8, y + 18, 0xFFFFFFFF);
+            String best = d != null ? RunManager.bestFor(d) : null;
+            c.text("§7Time §e" + RunManager.formatTime(RunManager.lastChallengeTicks) + (best != null ? "  §7Best §b" + best : "")
+                    + (RunManager.lastWasBest ? " §6★" : ""), x + 8, y + 30, 0xFFFFFFFF);
+            float a = (float) (0.6 + 0.4 * Math.sin(now() * 5));
+            c.text(key("F6") + " Next challenge", x + 8, y + 43, withAlpha(0xFFFFFFFF, a));
+            return;
+        }
 
         Challenge ch = RunManager.current;
         boolean showCh = st == RunManager.State.ACTIVE && ch != null;
@@ -314,7 +328,7 @@ public final class Fx {
         c.push(); c.translate(off, 0);
 
         List<String> desc = showCh ? wrap(c, ch.description, w - 16) : new ArrayList<>();
-        int h = showCh ? 62 + desc.size() * 10 : 40;
+        int h = showCh ? 72 + desc.size() * 10 : 40;
         int accent = showCh ? ch.category.color : 0xFFFFD34D;
         panel(c, x, y, w, h, accent, showCh ? 0.6f : 1f);
 
@@ -339,7 +353,10 @@ public final class Fx {
             c.fill(x + 8, yy - 1, x + 9, yy + 10, accent);
             c.text(cat, x + 11, yy + 1, lighten(accent));
             c.text(stars(ch.difficulty), x + 20 + cw, yy + 1, 0xFFFFFFFF);
-            yy += 14;
+            yy += 13;
+            String best = RunManager.bestFor(ch);
+            c.text("§7⏱ §f" + RunManager.formatTime(RunManager.challengeTicks) + "   §7Best §b" + (best != null ? best : "--:--"), x + 8, yy, 0xFFFFFFFF);
+            yy += 12;
             c.fill(x + 8, yy, x + w - 8, yy + 1, 0x30FFFFFF);
         } else {
             double dots = (now() * 3) % 4;

@@ -26,7 +26,10 @@ public class ChallengeScreen extends Screen {
         addRenderableWidget(Button.builder(RouletteClient.modLabel(RunManager.modEnabled), b -> {
             boolean on = !RunManager.modEnabled; RouletteClient.toggleMod(); b.setMessage(RouletteClient.modLabel(on));
         }).bounds(bx, by + 88, bw, 20).build());
-        int y = by + 124;
+        addRenderableWidget(Button.builder(lit(autoLabel()), b -> {
+            RunManager.autoNext = !RunManager.autoNext; RunManager.save(); b.setMessage(lit(autoLabel()));
+        }).bounds(bx, by + 110, bw, 20).build());
+        int y = by + 146;
         for (Challenge.Category c : Challenge.Category.values()) {
             if (y + 14 > height - 4) break;
             addRenderableWidget(Button.builder(lit(catLabel(c)), b -> {
@@ -39,6 +42,7 @@ public class ChallengeScreen extends Screen {
 
     static String hudLabel() { return "HUD: " + new String[]{"Top-left", "Top-right", "Hidden"}[RunManager.hudMode]; }
     static String catLabel(Challenge.Category c) { return (RunManager.enabled.contains(c) ? "§a✔ " : "§c✘ ") + c.label; }
+    static String autoLabel() { return "Auto next: " + (RunManager.autoNext ? "§aON" : "§cOFF"); }
 
     static final int LIST_X = 152;
 
@@ -63,7 +67,7 @@ public class ChallengeScreen extends Screen {
         Fx.rainbow(c, "SPEEDRUN ROULETTE", 0, 0, 1);
         c.pop();
         c.text("§8[§eF6§8] §7start  §8[§eF7§8] §7pause  §8[§eF8§8] §7menu  §8[§eF9§8] §7HUD", 150, 12, 0xFFFFFFFF);
-        c.text("§6Categories", 10, 146, 0xFFFFFFFF);
+        c.text("§6Categories", 10, 168, 0xFFFFFFFF);
         MenuView.render(c, LIST_X, 30, width - LIST_X - 10, height - 40, mx, my, scroll);
     }
 }

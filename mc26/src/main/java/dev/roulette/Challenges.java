@@ -61,8 +61,10 @@ public final class Challenges {
     static Predicate<Holder<Structure>> tag(TagKey<Structure> t) { return h -> h.is(t); }
     static Predicate<Holder<Structure>> key(ResourceKey<Structure> k) { return h -> h.is(k); }
 
-    static void add(String id, String name, String desc, Category c, int d, Challenge.Condition cond) {
-        ALL.add(new Challenge(id, name, desc, c, d, cond));
+    static Challenge add(String id, String name, String desc, Category c, int d, Challenge.Condition cond) {
+        Challenge ch = new Challenge(id, name, desc, c, d, cond);
+        ALL.add(ch);
+        return ch;
     }
     static String id(Item i) { return BuiltInRegistries.ITEM.getKey(i).getPath(); }
     static String id(EntityType<?> e) { return BuiltInRegistries.ENTITY_TYPE.getKey(e).getPath(); }
@@ -126,8 +128,10 @@ public final class Challenges {
         eat(Items.COOKED_BEEF, "Steak", 2);
         eat(Items.COOKED_PORKCHOP, "a Cooked Porkchop", 2);
         eat(Items.ROTTEN_FLESH, "Rotten Flesh", 1);
-        add("survive_60", "Survive 60 seconds", "Stay alive for 60 seconds.", Category.SURVIVE, 1, state0(1200));
-        add("survive_180", "Survive 3 minutes", "Stay alive for 3 minutes.", Category.SURVIVE, 2, state0(3600));
+        add("survive_60", "Survive 60 seconds", "A horde is coming. Stay alive for 60 seconds!", Category.SURVIVE, 1,
+                state0(1200)).onStart = horde(EntityTypes.ZOMBIE, EntityTypes.ZOMBIE, EntityTypes.ZOMBIE);
+        add("survive_180", "Survive 3 minutes", "A big horde is coming. Stay alive for 3 minutes!", Category.SURVIVE, 2,
+                state0(3600)).onStart = horde(EntityTypes.ZOMBIE, EntityTypes.ZOMBIE, EntityTypes.ZOMBIE, EntityTypes.SKELETON, EntityTypes.SKELETON, EntityTypes.SPIDER);
         add("damage_mob", "Take damage from a mob", "Get hurt by any mob.", Category.DAMAGE, 1,
                 state(p -> p.hurtTime > 0 && p.getLastDamageSource() != null && p.getLastDamageSource().getEntity() != null));
         add("damage_fall", "Take fall damage", "Fall and get hurt.", Category.DAMAGE, 1,
@@ -143,6 +147,27 @@ public final class Challenges {
         add("biome_jungle", "Find a Jungle biome", "Stand in a Jungle biome.", Category.EXPLORE, 3, state(p -> p.level().getBiome(p.blockPosition()).is(BiomeTags.IS_JUNGLE)));
         add("biome_swamp", "Find a Swamp biome", "Stand in a Swamp biome.", Category.EXPLORE, 2,
                 state(p -> p.level().getBiome(p.blockPosition()).is(Biomes.SWAMP) || p.level().getBiome(p.blockPosition()).is(Biomes.MANGROVE_SWAMP)));
+    }
+
+    /** Spawns the given hostile mobs in a ring ~10 blocks around the player, targeting them. */
+    static java.util.function.Consumer<Object> horde(EntityType<?>... types) {
+        return o -> {
+            ServerPlayer p = (ServerPlayer) o;
+            var w = p.level();
+            for (int i = 0; i < types.length; i++) {
+                double a = Math.PI * 2 * i / types.length;
+                int x = (int) Math.floor(p.getX() + Math.cos(a) * 10), z = (int) Math.floor(p.getZ() + Math.sin(a) * 10);
+                int y = w.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                var e = types[i].create(w, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+                if (e == null) continue;
+                e.snapTo(x + 0.5, y, z + 0.5, 0, 0);
+                if (e instanceof net.minecraft.world.entity.Mob m) {
+                    m.finalizeSpawn(w, w.getCurrentDifficultyAt(m.blockPosition()), net.minecraft.world.entity.EntitySpawnReason.EVENT, null);
+                    m.setTarget(p);
+                }
+                w.addFreshEntity(e);
+            }
+        };
     }
 
     static void register() {

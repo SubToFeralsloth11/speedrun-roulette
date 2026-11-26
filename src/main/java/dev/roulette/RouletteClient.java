@@ -61,7 +61,7 @@ public final class RouletteClient {
         s.execute(() -> { ServerPlayerEntity p = s.getPlayerManager().getPlayer(id); if (p != null) action.accept(p); });
     }
 
-    public static void startRun() { if (RunManager.modEnabled) onServer(p -> RunManager.start(p, null)); }
+    public static void startRun() { if (RunManager.modEnabled) onServer(RunManager::startOrNext); }
     public static void pick(Challenge c) { if (RunManager.modEnabled) onServer(p -> RunManager.pick(p, c)); }
     public static void togglePause() { onServer(p -> RunManager.togglePause()); }
     public static void abandon() { onServer(p -> RunManager.end("Abandoned")); }

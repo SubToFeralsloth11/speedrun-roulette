@@ -55,8 +55,10 @@ public final class Challenges {
                 && ((ServerWorld) p.world).getStructureAccessor().method_28388(p.getBlockPos(), true, f).hasChildren());
     }
 
-    static void add(String id, String name, String desc, Category c, int d, Challenge.Condition cond) {
-        ALL.add(new Challenge(id, name, desc, c, d, cond));
+    static Challenge add(String id, String name, String desc, Category c, int d, Challenge.Condition cond) {
+        Challenge ch = new Challenge(id, name, desc, c, d, cond);
+        ALL.add(ch);
+        return ch;
     }
 
     static void obtain(Item item, String name, int d) {
@@ -141,8 +143,10 @@ public final class Challenges {
         eat(Items.COOKED_BEEF, "Steak", 2);
         eat(Items.COOKED_PORKCHOP, "a Cooked Porkchop", 2);
         eat(Items.ROTTEN_FLESH, "Rotten Flesh", 1);
-        add("survive_60", "Survive 60 seconds", "Stay alive for 60 seconds.", Category.SURVIVE, 1, state0(1200));
-        add("survive_180", "Survive 3 minutes", "Stay alive for 3 minutes.", Category.SURVIVE, 2, state0(3600));
+        add("survive_60", "Survive 60 seconds", "A horde is coming. Stay alive for 60 seconds!", Category.SURVIVE, 1,
+                state0(1200)).onStart = horde(EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.ZOMBIE);
+        add("survive_180", "Survive 3 minutes", "A big horde is coming. Stay alive for 3 minutes!", Category.SURVIVE, 2,
+                state0(3600)).onStart = horde(EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SKELETON, EntityType.SPIDER);
         add("damage_mob", "Take damage from a mob", "Get hurt by any mob.", Category.DAMAGE, 1,
                 state(p -> p.getRecentDamageSource() != null && p.getRecentDamageSource().getAttacker() != null && p.hurtTime > 0));
         add("damage_fall", "Take fall damage", "Fall and get hurt.", Category.DAMAGE, 1,
@@ -162,6 +166,28 @@ public final class Challenges {
     }
 
     static Challenge.Condition state0(int ticks) { return cond(p -> 0, (p, b, t) -> t >= ticks && p.isAlive()); }
+
+    /** Spawns the given hostile mobs in a ring ~10 blocks around the player, targeting them. */
+    static java.util.function.Consumer<Object> horde(EntityType<?>... types) {
+        return o -> {
+            ServerPlayerEntity p = (ServerPlayerEntity) o;
+            ServerWorld w = p.getServerWorld();
+            for (int i = 0; i < types.length; i++) {
+                double a = Math.PI * 2 * i / types.length;
+                int x = (int) Math.floor(p.getX() + Math.cos(a) * 10), z = (int) Math.floor(p.getZ() + Math.sin(a) * 10);
+                int y = w.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+                net.minecraft.entity.Entity e = types[i].create(w);
+                if (e == null) continue;
+                e.refreshPositionAndAngles(x + 0.5, y, z + 0.5, 0, 0);
+                if (e instanceof net.minecraft.entity.mob.MobEntity) {
+                    net.minecraft.entity.mob.MobEntity m = (net.minecraft.entity.mob.MobEntity) e;
+                    m.initialize(w, w.getLocalDifficulty(m.getBlockPos()), net.minecraft.entity.SpawnReason.EVENT, null, null);
+                    m.setTarget(p);
+                }
+                w.spawnEntity(e);
+            }
+        };
+    }
 
     static void register() {
         RunManager.challenges = ALL;

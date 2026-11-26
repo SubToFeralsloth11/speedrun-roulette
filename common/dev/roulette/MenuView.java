@@ -38,7 +38,8 @@ public final class MenuView {
                 c.gradient(x + 6, yy, x + 9, yy + ROW - 2, col, Fx.shade(col, 0.4f));
                 c.text((on ? "§f" : "§8") + ch.name, x + 14, yy + 5, 0xFFFFFFFF);
                 String right = hover ? "§e▶ PLAY" : Fx.stars(ch.difficulty);
-                String cat = ch.category.label;
+                String best = RunManager.bestFor(ch);
+                String cat = (best != null ? "§b⏱ " + best + "  " : "") + (on ? "" : "§8") + ch.category.label;
                 c.text(right, x + w - 12 - c.width(right), yy + 5, 0xFFFFFFFF);
                 int cw = c.width(cat);
                 c.text(cat, x + w - 22 - c.width(right) - cw, yy + 5, on ? Fx.lighten(col) : 0xFF555555);

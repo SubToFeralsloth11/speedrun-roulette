@@ -23,7 +23,10 @@ public class ChallengeScreen extends Screen {
         addButton(new ButtonWidget(bx, by + 88, bw, 20, new LiteralText(modLabel()), b -> {
             RouletteClient.toggleMod(); b.setMessage(new LiteralText(modLabel(!RunManager.modEnabled)));
         }));
-        int y = by + 124;
+        addButton(new ButtonWidget(bx, by + 110, bw, 20, new LiteralText(autoLabel()), b -> {
+            RunManager.autoNext = !RunManager.autoNext; RunManager.save(); b.setMessage(new LiteralText(autoLabel()));
+        }));
+        int y = by + 146;
         for (Challenge.Category c : Challenge.Category.values()) {
             if (y + 14 > height - 4) break;
             addButton(new ButtonWidget(bx, y, bw, 14, new LiteralText(catLabel(c)), b -> {
@@ -38,6 +41,7 @@ public class ChallengeScreen extends Screen {
     static String modLabel() { return modLabel(RunManager.modEnabled); }
     static String modLabel(boolean on) { return "Roulette: " + (on ? "§aON" : "§cOFF"); }
     static String catLabel(Challenge.Category c) { return (RunManager.enabled.contains(c) ? "§a✔ " : "§c✘ ") + c.label; }
+    static String autoLabel() { return "Auto next: " + (RunManager.autoNext ? "§aON" : "§cOFF"); }
 
     int listX() { return 152; }
 
@@ -62,7 +66,7 @@ public class ChallengeScreen extends Screen {
         Fx.rainbow(c, "SPEEDRUN ROULETTE", 0, 0, 1);
         m.pop();
         textRenderer.drawWithShadow(m, "§8[§eF6§8] §7start  §8[§eF7§8] §7pause  §8[§eF8§8] §7menu  §8[§eF9§8] §7HUD", 150, 12, 0xFFFFFF);
-        textRenderer.drawWithShadow(m, "§6Categories", 10, 146, 0xFFFFFF);
+        textRenderer.drawWithShadow(m, "§6Categories", 10, 168, 0xFFFFFF);
         MenuView.render(c, listX(), 30, width - listX() - 10, height - 40, mx, my, scroll);
         super.render(m, mx, my, d);
     }
