@@ -1,20 +1,19 @@
 package dev.roulette;
 
-import net.minecraft.server.network.ServerPlayerEntity;
-
+/** A roulette challenge. Version-independent: conditions receive the server player as Object. */
 public final class Challenge {
     public enum Category {
-        OBTAIN("Obtain", 0xFF55AAFF), CRAFT("Craft", 0xFFFFAA00), KILL("Kill", 0xFFFF5555),
-        DIE("Be Killed", 0xFFAA00AA), STRUCTURE("Find Structure", 0xFF55FF55), DIMENSION("Dimension", 0xFFAA0000),
-        EAT("Eat", 0xFFFFFF55), SURVIVE("Survive", 0xFF00AAAA), DAMAGE("Take Damage", 0xFFFF55FF), EXPLORE("Explore", 0xFF5555FF);
+        OBTAIN("Obtain", 0xFF4FA8FF), CRAFT("Craft", 0xFFFFA726), KILL("Kill", 0xFFFF4D4D),
+        DIE("Be Killed", 0xFFC062FF), STRUCTURE("Structure", 0xFF5CFF7A), DIMENSION("Dimension", 0xFFFF2E63),
+        EAT("Eat", 0xFFFFE04D), SURVIVE("Survive", 0xFF2EE6D6), DAMAGE("Damage", 0xFFFF6EC7), EXPLORE("Explore", 0xFF7B7BFF);
         public final String label; public final int color;
         Category(String l, int c) { label = l; color = c; }
     }
 
     /** baseline is captured when the challenge starts; test returns true once completed. */
     public interface Condition {
-        long baseline(ServerPlayerEntity p);
-        boolean test(ServerPlayerEntity p, long baseline, int ticks);
+        long baseline(Object player);
+        boolean test(Object player, long baseline, int ticks);
     }
 
     public final String id, name, description;

@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.6-SNAPSHOT' }
-version = '1.0.0'
+version = '1.1.0+1.16.1'
 group = 'dev.roulette'
 base { archivesName = 'speedrun-roulette' }
 dependencies {
@@ -10,3 +10,4 @@ dependencies {
 }
 tasks.withType(JavaCompile).configureEach { it.options.release = 8 }
 processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand 'version': project.version } }
+sourceSets.main.java.srcDir 'common'

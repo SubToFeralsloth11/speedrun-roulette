@@ -1,0 +1,2 @@
+{ "required": true, "package": "dev.roulette.mixin", "compatibilityLevel": "JAVA_8",
+  "client": ["GameMenuScreenMixin"], "injectors": { "defaultRequire": 1 } }

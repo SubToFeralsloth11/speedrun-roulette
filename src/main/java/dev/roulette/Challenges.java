@@ -20,6 +20,16 @@ import java.util.List;
 public final class Challenges {
     public static final List<Challenge> ALL = new ArrayList<>();
 
+    interface Base { long get(ServerPlayerEntity p); }
+    interface Test { boolean ok(ServerPlayerEntity p, long baseline, int ticks); }
+
+    static Challenge.Condition cond(Base base, Test test) {
+        return new Challenge.Condition() {
+            public long baseline(Object p) { return base.get((ServerPlayerEntity) p); }
+            public boolean test(Object p, long b, int t) { return test.ok((ServerPlayerEntity) p, b, t); }
+        };
+    }
+
     static int count(ServerPlayerEntity p, Item item) {
         int n = 0;
         for (int i = 0; i < p.inventory.size(); i++) {
@@ -30,35 +40,15 @@ public final class Challenges {
 
     static int stat(ServerPlayerEntity p, Stat<?> s) { return p.getStatHandler().getStat(s); }
 
-    static Challenge.Condition statUp(Stat<?> s) {
-        return new Challenge.Condition() {
-            public long baseline(ServerPlayerEntity p) { return stat(p, s); }
-            public boolean test(ServerPlayerEntity p, long b, int t) { return stat(p, s) > b; }
-        };
-    }
+    static Challenge.Condition statUp(Stat<?> s) { return cond(p -> stat(p, s), (p, b, t) -> stat(p, s) > b); }
 
-    static Challenge.Condition statAtLeast(Stat<?> s, int amount) {
-        return new Challenge.Condition() {
-            public long baseline(ServerPlayerEntity p) { return stat(p, s); }
-            public boolean test(ServerPlayerEntity p, long b, int t) { return stat(p, s) - b >= amount; }
-        };
-    }
+    static Challenge.Condition statAtLeast(Stat<?> s, int amount) { return cond(p -> stat(p, s), (p, b, t) -> stat(p, s) - b >= amount); }
 
-    static Challenge.Condition hasMore(Item item) {
-        return new Challenge.Condition() {
-            public long baseline(ServerPlayerEntity p) { return count(p, item); }
-            public boolean test(ServerPlayerEntity p, long b, int t) { return count(p, item) > b; }
-        };
-    }
+    static Challenge.Condition hasMore(Item item) { return cond(p -> count(p, item), (p, b, t) -> count(p, item) > b); }
 
     interface Check { boolean ok(ServerPlayerEntity p); }
 
-    static Challenge.Condition state(Check c) {
-        return new Challenge.Condition() {
-            public long baseline(ServerPlayerEntity p) { return 0; }
-            public boolean test(ServerPlayerEntity p, long b, int t) { return t > 20 && c.ok(p); }
-        };
-    }
+    static Challenge.Condition state(Check c) { return cond(p -> 0, (p, b, t) -> t > 20 && c.ok(p)); }
 
     static Challenge.Condition structure(StructureFeature<?> f) {
         return state(p -> p.world instanceof ServerWorld
@@ -171,11 +161,11 @@ public final class Challenges {
         biome(Biome.Category.SWAMP, "Swamp", 2);
     }
 
-    static Challenge.Condition state0(int ticks) {
-        return new Challenge.Condition() {
-            public long baseline(ServerPlayerEntity p) { return 0; }
-            public boolean test(ServerPlayerEntity p, long b, int t) { return t >= ticks && p.isAlive(); }
-        };
+    static Challenge.Condition state0(int ticks) { return cond(p -> 0, (p, b, t) -> t >= ticks && p.isAlive()); }
+
+    static void register() {
+        RunManager.challenges = ALL;
+        RunManager.deathCounter = p -> stat((ServerPlayerEntity) p, Stats.CUSTOM.getOrCreateStat(Stats.DEATHS));
     }
 
     static Challenge byId(String id) {

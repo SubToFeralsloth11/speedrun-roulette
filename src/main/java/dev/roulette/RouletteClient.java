@@ -5,32 +5,27 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.options.KeyBinding;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.gui.DrawableHelper;
+import net.minecraft.client.util.math.Vector3f;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.LiteralText;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public final class RouletteClient {
-    public static int hudMode; // 0 top-left, 1 top-right, 2 hidden
     static KeyBinding startKey, pauseKey, listKey, hudKey;
-    static final long SPIN_NANOS = 3_500_000_000L;
-    static int seenSpin, seenComplete, lastTickSegment = -1;
-    static long spinStart;
-    static long flashUntil;
-    static String flashText = "";
-    static RunManager.State lastState = RunManager.State.IDLE;
 
     static void init() {
-        RunManager.loadBest();
+        Challenges.register();
+        RunManager.load();
         startKey = reg("start", GLFW.GLFW_KEY_F6);
         pauseKey = reg("pause", GLFW.GLFW_KEY_F7);
         listKey = reg("list", GLFW.GLFW_KEY_F8);
@@ -43,7 +38,11 @@ public final class RouletteClient {
             ServerPlayerEntity p = server.getPlayerManager().getPlayer(mc.player.getUuid());
             if (p != null) RunManager.tick(p);
         });
-        HudRenderCallback.EVENT.register((m, d) -> render(m));
+        HudRenderCallback.EVENT.register((m, d) -> {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.options.hudHidden || mc.player == null) return;
+            Fx.render(new MatrixCanvas(m), RouletteClient::sound);
+        });
     }
 
     static KeyBinding reg(String name, int key) {
@@ -51,7 +50,7 @@ public final class RouletteClient {
     }
 
     /** Runs an action on the integrated server thread with the server-side player. */
-    static void onServer(java.util.function.Consumer<ServerPlayerEntity> action) {
+    static void onServer(Consumer<ServerPlayerEntity> action) {
         MinecraftClient mc = MinecraftClient.getInstance();
         IntegratedServer s = mc.getServer();
         if (s == null || mc.player == null) {
@@ -62,148 +61,61 @@ public final class RouletteClient {
         s.execute(() -> { ServerPlayerEntity p = s.getPlayerManager().getPlayer(id); if (p != null) action.accept(p); });
     }
 
-    public static void startRun() { onServer(RunManager::start); }
+    public static void startRun() { if (RunManager.modEnabled) onServer(p -> RunManager.start(p, null)); }
+    public static void pick(Challenge c) { if (RunManager.modEnabled) onServer(p -> RunManager.pick(p, c)); }
     public static void togglePause() { onServer(p -> RunManager.togglePause()); }
+    public static void abandon() { onServer(p -> RunManager.end("Abandoned")); }
+    public static void toggleMod() { boolean on = !RunManager.modEnabled; onServerOrLocal(() -> RunManager.setModEnabled(on)); }
+
+    static void onServerOrLocal(Runnable r) {
+        IntegratedServer s = MinecraftClient.getInstance().getServer();
+        if (s != null) s.execute(r); else r.run();
+    }
 
     static void clientTick(MinecraftClient mc) {
         while (startKey.wasPressed()) startRun();
-        while (pauseKey.wasPressed()) togglePause();
+        while (pauseKey.wasPressed()) if (RunManager.modEnabled) togglePause();
         while (listKey.wasPressed()) mc.openScreen(new ChallengeScreen());
-        while (hudKey.wasPressed()) { hudMode = (hudMode + 1) % 3; RunManager.saveBest(); }
-        if (mc.player == null) return;
-        if (RunManager.spinId != seenSpin) {
-            seenSpin = RunManager.spinId; spinStart = System.nanoTime(); lastTickSegment = -1;
-        }
-        if (RunManager.completeId != seenComplete) {
-            seenComplete = RunManager.completeId;
-            mc.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F));
-            flashText = "CHALLENGE COMPLETE!"; flashUntil = System.nanoTime() + 2_500_000_000L;
-        }
-        RunManager.State st = RunManager.state;
-        if (st == RunManager.State.ENDED && lastState != RunManager.State.ENDED) {
-            mc.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_WITHER_DEATH, 1.0F));
-        }
-        lastState = st;
-        if (spinning()) {
-            int seg = (int) Math.floor(spinPos());
-            if (seg != lastTickSegment) {
-                lastTickSegment = seg;
-                mc.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.6F));
-            }
-        }
+        while (hudKey.wasPressed()) { RunManager.hudMode = (RunManager.hudMode + 1) % 3; RunManager.save(); }
     }
 
-    static boolean spinning() { return seenSpin > 0 && System.nanoTime() - spinStart < SPIN_NANOS + 1_000_000_000L && RunManager.state != RunManager.State.ENDED; }
-
-    /** Strip position in segments; eases out cubically onto TARGET_INDEX. */
-    static double spinPos() {
-        double t = Math.min(1.0, (System.nanoTime() - spinStart) / (double) SPIN_NANOS);
-        double e = 1 - Math.pow(1 - t, 3);
-        return e * RunManager.TARGET_INDEX;
+    static void sound(String name, float pitch) {
+        SoundEvent e;
+        switch (name) {
+            case "click": e = SoundEvents.BLOCK_NOTE_BLOCK_HAT; break;
+            case "land": e = SoundEvents.ENTITY_PLAYER_LEVELUP; break;
+            case "complete": e = SoundEvents.UI_TOAST_CHALLENGE_COMPLETE; break;
+            case "fail": e = SoundEvents.ENTITY_WITHER_DEATH; break;
+            default: e = SoundEvents.UI_BUTTON_CLICK;
+        }
+        MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(e, pitch));
     }
 
-    static void render(MatrixStack m) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.options.hudHidden || mc.player == null) return;
-        TextRenderer tr = mc.textRenderer;
-        int sw = mc.getWindow().getScaledWidth();
-        RunManager.State st = RunManager.state;
-        if (st != RunManager.State.IDLE && spinning()) drawSpinner(m, tr, sw);
+    /** Canvas over a 1.16 MatrixStack. */
+    static final class MatrixCanvas implements Canvas {
+        static final Gradient G = new Gradient();
+        final MatrixStack m;
+        MatrixCanvas(MatrixStack m) { this.m = m; }
 
-        if (System.nanoTime() < flashUntil) {
-            float a = (flashUntil - System.nanoTime()) / 2.5e9f;
-            int col = ((int) (a * 255) << 24) | 0x55FF55;
-            m.push(); m.translate(sw / 2.0, 92, 0); m.scale(2, 2, 1);
-            tr.drawWithShadow(m, flashText, -tr.getWidth(flashText) / 2f, 0, col);
-            m.pop();
+        static final class Gradient extends DrawableHelper {
+            void draw(MatrixStack m, int x1, int y1, int x2, int y2, int a, int b) { fillGradient(m, x1, y1, x2, y2, a, b); }
         }
 
-        if (hudMode == 2) return;
-        int w = 180, x = hudMode == 0 ? 4 : sw - w - 4, y = 4;
-        Challenge c = RunManager.current;
-        if (st == RunManager.State.IDLE) {
-            panel(m, x, y, w, 24, 0xFF888888);
-            tr.drawWithShadow(m, "§6Speedrun Roulette", x + 4, y + 3, 0xFFFFFF);
-            tr.drawWithShadow(m, "§7F6 start  F8 menu", x + 4, y + 13, 0xFFFFFF);
-            return;
+        public void fill(int x1, int y1, int x2, int y2, int argb) { if ((argb >>> 24) > 0) DrawableHelper.fill(m, x1, y1, x2, y2, argb); }
+        public void gradient(int x1, int y1, int x2, int y2, int top, int bottom) { G.draw(m, x1, y1, x2, y2, top, bottom); }
+        public void text(String s, float x, float y, int argb) {
+            // 1.16 treats alpha < 4 as opaque; skip near-invisible text instead.
+            if ((argb >>> 24) < 8) return;
+            MinecraftClient.getInstance().textRenderer.drawWithShadow(m, s, x, y, argb);
         }
-        if (st == RunManager.State.ENDED) {
-            panel(m, x, y, w, 54, 0xFFAA0000);
-            tr.drawWithShadow(m, "§c§lRUN OVER §r§7- " + RunManager.endReason, x + 4, y + 3, 0xFFFFFF);
-            tr.drawWithShadow(m, "Completed: §a" + RunManager.completed, x + 4, y + 14, 0xFFFFFF);
-            tr.drawWithShadow(m, "Time: §e" + RunManager.formatTime(RunManager.runTicks), x + 4, y + 24, 0xFFFFFF);
-            tr.drawWithShadow(m, "Best: §b" + RunManager.bestCompleted + " §7in " + RunManager.formatTime(RunManager.bestTicks), x + 4, y + 34, 0xFFFFFF);
-            tr.drawWithShadow(m, "§7F6 new run", x + 4, y + 44, 0xFFFFFF);
-            return;
-        }
-        boolean showChallenge = st == RunManager.State.ACTIVE || !spinning();
-        List<String> desc = showChallenge && c != null ? wrap(tr, c.description, w - 8) : java.util.Collections.emptyList();
-        int h = 36 + desc.size() * 10;
-        panel(m, x, y, w, h, c != null && showChallenge ? c.category.color : 0xFFFFAA00);
-        if (showChallenge && c != null) {
-            tr.drawWithShadow(m, c.name, x + 4, y + 3, c.category.color);
-            int yy = y + 13;
-            for (String l : desc) { tr.drawWithShadow(m, l, x + 4, yy, 0xCCCCCC); yy += 10; }
-            tr.drawWithShadow(m, "§7" + c.category.label + "  " + stars(c.difficulty), x + 4, yy, 0xFFFFFF);
-        } else {
-            tr.drawWithShadow(m, "§eSpinning...", x + 4, y + 3, 0xFFFFFF);
-        }
-        String line = "§a✔ " + RunManager.completed + "   §f⌚ " + RunManager.formatTime(RunManager.runTicks) + (RunManager.paused ? "  §c§lPAUSED" : "");
-        tr.drawWithShadow(m, line, x + 4, y + h - 11, 0xFFFFFF);
-    }
-
-    static String stars(int d) { return d == 1 ? "§a★☆☆" : d == 2 ? "§e★★☆" : "§c★★★"; }
-
-    static List<String> wrap(TextRenderer tr, String s, int w) {
-        List<String> out = new java.util.ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : s.split(" ")) {
-            if (line.length() > 0 && tr.getWidth(line + " " + word) > w) { out.add(line.toString()); line.setLength(0); }
-            if (line.length() > 0) line.append(' ');
-            line.append(word);
-        }
-        if (line.length() > 0) out.add(line.toString());
-        return out;
-    }
-
-    static void panel(MatrixStack m, int x, int y, int w, int h, int accent) {
-        DrawableHelper.fill(m, x, y, x + w, y + h, 0xB0000000);
-        DrawableHelper.fill(m, x, y, x + 2, y + h, accent);
-    }
-
-    static void drawSpinner(MatrixStack m, TextRenderer tr, int sw) {
-        List<Challenge> strip = RunManager.spinStrip;
-        if (strip.isEmpty()) return;
-        int segW = 110, pw = Math.min(sw - 20, 3 * segW + 60), ph = 34;
-        int left = sw / 2 - pw / 2, right = left + pw, top = 46;
-        DrawableHelper.fill(m, left - 3, top - 3, right + 3, top + ph + 3, 0xFF2B2B2B);
-        DrawableHelper.fill(m, left, top, right, top + ph, 0xFF000000);
-        double pos = spinPos();
-        int cx = sw / 2;
-        for (int i = 0; i < strip.size(); i++) {
-            int sx = (int) Math.round(cx + (i - pos) * segW - segW / 2.0);
-            int ex = sx + segW;
-            if (ex < left || sx > right) continue;
-            Challenge c = strip.get(i);
-            int col = c.category.color;
-            int dark = (0xFF << 24) | (((col >> 16) & 0xFF) / 3 << 16) | (((col >> 8) & 0xFF) / 3 << 8) | ((col & 0xFF) / 3);
-            DrawableHelper.fill(m, Math.max(sx + 1, left), top + 1, Math.min(ex - 1, right), top + ph - 1, dark);
-            DrawableHelper.fill(m, Math.max(sx + 1, left), top + ph - 4, Math.min(ex - 1, right), top + ph - 1, col);
-            String name = tr.trimToWidth(c.name, segW - 8);
-            int tx = sx + segW / 2 - tr.getWidth(name) / 2;
-            if (tx >= left && tx + tr.getWidth(name) <= right) tr.drawWithShadow(m, name, tx, top + 9, 0xFFFFFF);
-            String cat = c.category.label;
-            int cx2 = sx + segW / 2 - tr.getWidth(cat) / 2;
-            if (cx2 >= left && cx2 + tr.getWidth(cat) <= right) tr.drawWithShadow(m, cat, cx2, top + 19, 0xAAAAAA);
-        }
-        // pointer
-        DrawableHelper.fill(m, cx - 1, top - 6, cx + 1, top + ph + 6, 0xFFFFFF55);
-        DrawableHelper.fill(m, cx - segW / 2, top - 3, cx + segW / 2, top - 1, 0xFFFFFF55);
-        DrawableHelper.fill(m, cx - segW / 2, top + ph + 1, cx + segW / 2, top + ph + 3, 0xFFFFFF55);
-        if (System.nanoTime() - spinStart >= SPIN_NANOS && RunManager.current != null) {
-            String s = "» " + RunManager.current.name + " «";
-            tr.drawWithShadow(m, s, cx - tr.getWidth(s) / 2f, top + ph + 8, RunManager.current.category.color);
-        }
+        public int width(String s) { return MinecraftClient.getInstance().textRenderer.getWidth(s); }
+        public void push() { m.push(); }
+        public void pop() { m.pop(); }
+        public void translate(float x, float y) { m.translate(x, y, 0); }
+        public void scale(float s) { m.scale(s, s, 1); }
+        public void rotate(float deg) { m.multiply(Vector3f.POSITIVE_Z.getDegreesQuaternion(deg)); }
+        public int screenW() { return MinecraftClient.getInstance().getWindow().getScaledWidth(); }
+        public int screenH() { return MinecraftClient.getInstance().getWindow().getScaledHeight(); }
     }
 
     private RouletteClient() {}

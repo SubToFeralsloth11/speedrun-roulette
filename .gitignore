@@ -1,3 +1,6 @@
 .gradle/
 build/
 run/
+mc26/.gradle/
+mc26/build/
+mc26/run/

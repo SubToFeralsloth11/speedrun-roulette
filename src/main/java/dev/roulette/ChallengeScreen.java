@@ -5,60 +5,67 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.LiteralText;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class ChallengeScreen extends Screen {
     private double scroll;
+    private final Screen parent;
 
-    public ChallengeScreen() { super(new LiteralText("Speedrun Roulette")); }
+    public ChallengeScreen() { this(null); }
+    public ChallengeScreen(Screen parent) { super(new LiteralText("Speedrun Roulette")); this.parent = parent; }
 
     @Override protected void init() {
-        int bx = 10, by = 40;
-        addButton(new ButtonWidget(bx, by, 120, 20, new LiteralText("Start / Restart Run"), b -> { RouletteClient.startRun(); onClose(); }));
-        addButton(new ButtonWidget(bx, by + 22, 120, 20, new LiteralText("Pause / Resume"), b -> RouletteClient.togglePause()));
-        addButton(new ButtonWidget(bx, by + 44, 120, 20, new LiteralText("Abandon Run"), b -> RouletteClient.onServer(p -> RunManager.end("Abandoned"))));
-        addButton(new ButtonWidget(bx, by + 66, 120, 20, new LiteralText(hudLabel()), b -> {
-            RouletteClient.hudMode = (RouletteClient.hudMode + 1) % 3; RunManager.saveBest(); b.setMessage(new LiteralText(hudLabel()));
+        int bx = 10, by = 34, bw = 130;
+        addButton(new ButtonWidget(bx, by, bw, 20, new LiteralText("§aStart / Restart Run"), b -> { RouletteClient.startRun(); onClose(); }));
+        addButton(new ButtonWidget(bx, by + 22, bw, 20, new LiteralText("Pause / Resume"), b -> RouletteClient.togglePause()));
+        addButton(new ButtonWidget(bx, by + 44, bw, 20, new LiteralText("§cAbandon Run"), b -> RouletteClient.abandon()));
+        addButton(new ButtonWidget(bx, by + 66, bw, 20, new LiteralText(hudLabel()), b -> {
+            RunManager.hudMode = (RunManager.hudMode + 1) % 3; RunManager.save(); b.setMessage(new LiteralText(hudLabel()));
         }));
-        int y = by + 100;
+        addButton(new ButtonWidget(bx, by + 88, bw, 20, new LiteralText(modLabel()), b -> {
+            RouletteClient.toggleMod(); b.setMessage(new LiteralText(modLabel(!RunManager.modEnabled)));
+        }));
+        int y = by + 124;
         for (Challenge.Category c : Challenge.Category.values()) {
-            addButton(new ButtonWidget(bx, y, 120, 16, new LiteralText(catLabel(c)), b -> {
+            if (y + 14 > height - 4) break;
+            addButton(new ButtonWidget(bx, y, bw, 14, new LiteralText(catLabel(c)), b -> {
                 if (RunManager.enabled.contains(c)) RunManager.enabled.remove(c); else RunManager.enabled.add(c);
-                RunManager.saveBest(); b.setMessage(new LiteralText(catLabel(c)));
+                RunManager.save(); b.setMessage(new LiteralText(catLabel(c)));
             }));
-            y += 17;
+            y += 15;
         }
     }
 
-    static String hudLabel() { return "HUD: " + new String[]{"Top-left", "Top-right", "Hidden"}[RouletteClient.hudMode]; }
+    static String hudLabel() { return "HUD: " + new String[]{"Top-left", "Top-right", "Hidden"}[RunManager.hudMode]; }
+    static String modLabel() { return modLabel(RunManager.modEnabled); }
+    static String modLabel(boolean on) { return "Roulette: " + (on ? "§aON" : "§cOFF"); }
     static String catLabel(Challenge.Category c) { return (RunManager.enabled.contains(c) ? "§a✔ " : "§c✘ ") + c.label; }
 
-    @Override public boolean mouseScrolled(double x, double y, double amount) { scroll = Math.max(0, scroll - amount * 20); return true; }
+    int listX() { return 152; }
+
+    @Override public boolean mouseScrolled(double x, double y, double amount) {
+        scroll = Math.max(0, Math.min(MenuView.maxScroll(height - 40), scroll - amount * 24));
+        return true;
+    }
+
+    @Override public boolean mouseClicked(double mx, double my, int button) {
+        if (super.mouseClicked(mx, my, button)) return true;
+        Challenge c = MenuView.hit(mx, my);
+        if (c != null && RunManager.modEnabled) { RouletteClient.pick(c); onClose(); return true; }
+        return false;
+    }
+
+    @Override public void onClose() { client.openScreen(parent); }
 
     @Override public void render(MatrixStack m, int mx, int my, float d) {
         renderBackground(m);
-        textRenderer.drawWithShadow(m, "§6§lSpeedrun Roulette", 10, 8, 0xFFFFFF);
-        textRenderer.drawWithShadow(m, "§7F6 start/restart · F7 pause · F8 this menu · F9 HUD position", 10, 22, 0xFFFFFF);
-        textRenderer.drawWithShadow(m, "§7Categories (click to toggle):", 10, 130, 0xFFFFFF);
-        int col = 145;
-        List<String> lines = new ArrayList<>();
-        lines.add("§eState: §f" + RunManager.state + (RunManager.paused ? " (paused)" : "") + "   §eCompleted: §f" + RunManager.completed
-                + "   §eTime: §f" + RunManager.formatTime(RunManager.runTicks));
-        lines.add("§eBest: §f" + RunManager.bestCompleted + " in " + RunManager.formatTime(RunManager.bestTicks));
-        lines.add("");
-        lines.add("§6History:");
-        synchronized (RunManager.history) { for (String h : RunManager.history) lines.add("§7" + h); }
-        lines.add("");
-        lines.add("§6All challenges (" + Challenges.ALL.size() + "):");
-        for (Challenge c : Challenges.ALL) lines.add((RunManager.enabled.contains(c.category) ? "" : "§8") + c.name + " §7- " + c.category.label + " " + RouletteClient.stars(c.difficulty));
-        int y = 40 - (int) scroll;
-        for (String l : lines) {
-            if (y > 36 && y < height - 10) textRenderer.drawWithShadow(m, l, col, y, 0xFFFFFF);
-            y += 10;
-        }
+        RouletteClient.MatrixCanvas c = new RouletteClient.MatrixCanvas(m);
+        m.push(); m.translate(10, 8, 0); m.scale(1.4f, 1.4f, 1);
+        Fx.rainbow(c, "SPEEDRUN ROULETTE", 0, 0, 1);
+        m.pop();
+        textRenderer.drawWithShadow(m, "§8[§eF6§8] §7start  §8[§eF7§8] §7pause  §8[§eF8§8] §7menu  §8[§eF9§8] §7HUD", 150, 12, 0xFFFFFF);
+        textRenderer.drawWithShadow(m, "§6Categories", 10, 146, 0xFFFFFF);
+        MenuView.render(c, listX(), 30, width - listX() - 10, height - 40, mx, my, scroll);
         super.render(m, mx, my, d);
     }
 
-    @Override public boolean isPauseScreen() { return false; }
+    @Override public boolean isPauseScreen() { return true; }
 }
