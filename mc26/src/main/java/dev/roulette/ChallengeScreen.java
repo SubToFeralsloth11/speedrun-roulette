@@ -23,13 +23,15 @@ public class ChallengeScreen extends Screen {
         addRenderableWidget(Button.builder(lit(hudLabel()), b -> {
             RunManager.hudMode = (RunManager.hudMode + 1) % 3; RunManager.save(); b.setMessage(lit(hudLabel()));
         }).bounds(bx, by + 66, bw, 20).build());
+        addRenderableWidget(Button.builder(lit("§6Classic Run"), b -> { if (Challenges.CLASSIC != null) RouletteClient.pick(Challenges.CLASSIC); onClose(); }).bounds(bx, by + 132, 64, 16).build());
+        addRenderableWidget(Button.builder(lit("Keybinds"), b -> minecraft.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options))).bounds(bx + 66, by + 132, 64, 16).build());
         addRenderableWidget(Button.builder(RouletteClient.modLabel(RunManager.modEnabled), b -> {
             boolean on = !RunManager.modEnabled; RouletteClient.toggleMod(); b.setMessage(RouletteClient.modLabel(on));
         }).bounds(bx, by + 88, bw, 20).build());
         addRenderableWidget(Button.builder(lit(autoLabel()), b -> {
             RunManager.autoNext = !RunManager.autoNext; RunManager.save(); b.setMessage(lit(autoLabel()));
         }).bounds(bx, by + 110, bw, 20).build());
-        int y = by + 146;
+        int y = by + 164;
         for (Challenge.Category c : Challenge.Category.values()) {
             if (y + 14 > height - 4) break;
             addRenderableWidget(Button.builder(lit(catLabel(c)), b -> {
@@ -66,8 +68,8 @@ public class ChallengeScreen extends Screen {
         c.push(); c.translate(10, 8); c.scale(1.4f);
         Fx.rainbow(c, "SPEEDRUN ROULETTE", 0, 0, 1);
         c.pop();
-        c.text("§8[§eF6§8] §7start  §8[§eF7§8] §7pause  §8[§eF8§8] §7menu  §8[§eF9§8] §7HUD", 150, 12, 0xFFFFFFFF);
-        c.text("§6Categories", 10, 168, 0xFFFFFFFF);
+        c.text("§8[§e" + RouletteClient.startKey.getTranslatedKeyMessage().getString() + "§8] §7start  §8[§e" + RouletteClient.pauseKey.getTranslatedKeyMessage().getString() + "§8] §7pause  §8[§e" + RouletteClient.listKey.getTranslatedKeyMessage().getString() + "§8] §7menu  §8[§e" + RouletteClient.hudKey.getTranslatedKeyMessage().getString() + "§8] §7HUD", 150, 12, 0xFFFFFFFF);
+        c.text("§6Categories", 10, 186, 0xFFFFFFFF);
         MenuView.render(c, LIST_X, 30, width - LIST_X - 10, height - 40, mx, my, scroll);
     }
 }

@@ -128,10 +128,22 @@ public final class Challenges {
         eat(Items.COOKED_BEEF, "Steak", 2);
         eat(Items.COOKED_PORKCHOP, "a Cooked Porkchop", 2);
         eat(Items.ROTTEN_FLESH, "Rotten Flesh", 1);
-        add("survive_60", "Survive 60 seconds", "A horde is coming. Stay alive for 60 seconds!", Category.SURVIVE, 1,
-                state0(1200)).onStart = horde(EntityTypes.ZOMBIE, EntityTypes.ZOMBIE, EntityTypes.ZOMBIE);
-        add("survive_180", "Survive 3 minutes", "A big horde is coming. Stay alive for 3 minutes!", Category.SURVIVE, 2,
-                state0(3600)).onStart = horde(EntityTypes.ZOMBIE, EntityTypes.ZOMBIE, EntityTypes.ZOMBIE, EntityTypes.SKELETON, EntityTypes.SKELETON, EntityTypes.SPIDER);
+        add("survive_60", "Survive 60 seconds", "Angry iron golems are coming. Stay alive for 60 seconds!", Category.SURVIVE, 2,
+                state0(1200)).onStart = horde(EntityTypes.IRON_GOLEM, EntityTypes.IRON_GOLEM, EntityTypes.IRON_GOLEM, EntityTypes.IRON_GOLEM);
+        add("survive_wolves", "Survive 20 angry wolves", "20 angry wolves are hunting you. Stay alive for 90 seconds!", Category.SURVIVE, 3,
+                state0(1800)).onStart = horde(java.util.Collections.nCopies(20, EntityTypes.WOLF).toArray(new EntityType<?>[0]));
+        add("survive_raid", "Survive the Raid", "Ravagers, vindicators and evokers. Stay alive for 2 minutes!", Category.SURVIVE, 3,
+                state0(2400)).onStart = horde(EntityTypes.RAVAGER, EntityTypes.VINDICATOR, EntityTypes.VINDICATOR, EntityTypes.VINDICATOR, EntityTypes.EVOKER, EntityTypes.EVOKER, EntityTypes.PILLAGER, EntityTypes.PILLAGER);
+        add("survive_warden", "Survive the Warden", "A Warden hunts you. Stay alive for 60 seconds!", Category.SURVIVE, 3,
+                state0(1200)).onStart = horde(EntityTypes.WARDEN);
+        add("survive_180", "Survive 3 minutes", "Golems, wolves and a ravager. Stay alive for 3 minutes!", Category.SURVIVE, 3,
+                state0(3600)).onStart = horde(EntityTypes.IRON_GOLEM, EntityTypes.IRON_GOLEM, EntityTypes.RAVAGER, EntityTypes.WOLF, EntityTypes.WOLF, EntityTypes.WOLF, EntityTypes.WOLF, EntityTypes.WOLF, EntityTypes.WOLF, EntityTypes.VINDICATOR, EntityTypes.VINDICATOR);
+        CLASSIC = add("classic", "Classic Speedrun", "Beat the game: kill the Ender Dragon. Deaths don't end the run.", Category.CLASSIC, 3,
+                statUp(Stats.ENTITY_KILLED.get(EntityTypes.ENDER_DRAGON)));
+        for (String s : ExtraList.OBTAIN) extra(s, Category.OBTAIN);
+        for (String s : ExtraList.CRAFT) extra(s, Category.CRAFT);
+        for (String s : ExtraList.KILL) extra(s, Category.KILL);
+        for (String s : ExtraList.EAT) extra(s, Category.EAT);
         add("damage_mob", "Take damage from a mob", "Get hurt by any mob.", Category.DAMAGE, 1,
                 state(p -> p.hurtTime > 0 && p.getLastDamageSource() != null && p.getLastDamageSource().getEntity() != null));
         add("damage_fall", "Take fall damage", "Fall and get hurt.", Category.DAMAGE, 1,
@@ -149,6 +161,26 @@ public final class Challenges {
                 state(p -> p.level().getBiome(p.blockPosition()).is(Biomes.SWAMP) || p.level().getBiome(p.blockPosition()).is(Biomes.MANGROVE_SWAMP)));
     }
 
+    static Challenge CLASSIC;
+
+    static void extra(String spec, Category c) {
+        String[] a = spec.split(":");
+        int d = Integer.parseInt(a[1]);
+        String n = ExtraList.pretty(a[0]);
+        Identifier id = Identifier.withDefaultNamespace(a[0]);
+        for (Challenge ch : ALL) if (ch.id.endsWith("_" + a[0]) && ch.category == c) return;
+        if (c == Category.KILL) {
+            var e = BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+            if (e.isPresent()) kill(e.get(), n, d);
+            return;
+        }
+        var it = BuiltInRegistries.ITEM.getOptional(id);
+        if (it.isEmpty() || it.get() == Items.AIR) return;
+        if (c == Category.OBTAIN) obtain(it.get(), n, d);
+        else if (c == Category.CRAFT) craft(it.get(), n, d);
+        else eat(it.get(), n, d);
+    }
+
     /** Spawns the given hostile mobs in a ring ~10 blocks around the player, targeting them. */
     static java.util.function.Consumer<Object> horde(EntityType<?>... types) {
         return o -> {
@@ -164,6 +196,8 @@ public final class Challenges {
                 if (e instanceof net.minecraft.world.entity.Mob m) {
                     m.finalizeSpawn(w, w.getCurrentDifficultyAt(m.blockPosition()), net.minecraft.world.entity.EntitySpawnReason.EVENT, null);
                     m.setTarget(p);
+                    if (m instanceof net.minecraft.world.entity.NeutralMob n) n.startPersistentAngerTimer();
+                    if (m instanceof net.minecraft.world.entity.monster.warden.Warden wd) wd.increaseAngerAt(p, 150, false);
                 }
                 w.addFreshEntity(e);
             }

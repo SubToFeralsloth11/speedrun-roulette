@@ -74,8 +74,8 @@ public final class RunManager {
         Challenge pick = forced;
         if (pick == null) {
             List<Challenge> pool = new ArrayList<>();
-            for (Challenge c : challenges) if (enabled.contains(c.category)) pool.add(c);
-            if (pool.isEmpty()) pool.addAll(challenges);
+            for (Challenge c : challenges) if (enabled.contains(c.category) && c.category != Challenge.Category.CLASSIC) pool.add(c);
+            if (pool.isEmpty()) for (Challenge c : challenges) if (c.category != Challenge.Category.CLASSIC) pool.add(c);
             if (pool.size() > 1 && current != null) pool.remove(current);
             pick = pool.get(rng.nextInt(pool.size()));
         }
@@ -115,7 +115,7 @@ public final class RunManager {
             completeId++;
             if (autoNext) spin(null);
             else state = State.WAITING;
-        } else if (died) {
+        } else if (died && current.category != Challenge.Category.CLASSIC) {
             end("You died");
         }
     }

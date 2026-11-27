@@ -81,6 +81,25 @@ public final class Challenges {
         add("eat_" + id(item), "Eat " + name, "Eat some " + name + ".", Category.EAT, d, statUp(Stats.USED.getOrCreateStat(item)));
     }
 
+    static Challenge CLASSIC;
+
+    static void extra(String spec, Category c) {
+        String[] a = spec.split(":");
+        int d = Integer.parseInt(a[1]);
+        String n = ExtraList.pretty(a[0]);
+        Identifier id = new Identifier(a[0]);
+        for (Challenge ch : ALL) if (ch.id.endsWith("_" + a[0]) && ch.category == c) return;
+        if (c == Category.KILL) {
+            net.minecraft.util.registry.Registry.ENTITY_TYPE.getOrEmpty(id).ifPresent(e -> kill(e, n, d));
+            return;
+        }
+        Item it = net.minecraft.util.registry.Registry.ITEM.getOrEmpty(id).orElse(null);
+        if (it == null || it == Items.AIR) return;
+        if (c == Category.OBTAIN) obtain(it, n, d);
+        else if (c == Category.CRAFT) craft(it, n, d);
+        else eat(it, n, d);
+    }
+
     static void dim(RegistryKey<World> key, String name, int d) {
         add("enter_" + key.getValue().getPath(), "Enter the " + name, "Travel to the " + name + ".", Category.DIMENSION, d,
                 state(p -> p.world.getRegistryKey() == key));
@@ -143,10 +162,20 @@ public final class Challenges {
         eat(Items.COOKED_BEEF, "Steak", 2);
         eat(Items.COOKED_PORKCHOP, "a Cooked Porkchop", 2);
         eat(Items.ROTTEN_FLESH, "Rotten Flesh", 1);
-        add("survive_60", "Survive 60 seconds", "A horde is coming. Stay alive for 60 seconds!", Category.SURVIVE, 1,
-                state0(1200)).onStart = horde(EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.ZOMBIE);
-        add("survive_180", "Survive 3 minutes", "A big horde is coming. Stay alive for 3 minutes!", Category.SURVIVE, 2,
-                state0(3600)).onStart = horde(EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SKELETON, EntityType.SPIDER);
+        add("survive_60", "Survive 60 seconds", "Angry iron golems are coming. Stay alive for 60 seconds!", Category.SURVIVE, 2,
+                state0(1200)).onStart = horde(EntityType.IRON_GOLEM, EntityType.IRON_GOLEM, EntityType.IRON_GOLEM, EntityType.IRON_GOLEM);
+        add("survive_wolves", "Survive 20 angry wolves", "20 angry wolves are hunting you. Stay alive for 90 seconds!", Category.SURVIVE, 3,
+                state0(1800)).onStart = horde(java.util.Collections.nCopies(20, EntityType.WOLF).toArray(new EntityType<?>[0]));
+        add("survive_raid", "Survive the Raid", "Ravagers, vindicators and evokers. Stay alive for 2 minutes!", Category.SURVIVE, 3,
+                state0(2400)).onStart = horde(EntityType.RAVAGER, EntityType.VINDICATOR, EntityType.VINDICATOR, EntityType.VINDICATOR, EntityType.EVOKER, EntityType.EVOKER, EntityType.PILLAGER, EntityType.PILLAGER);
+        add("survive_180", "Survive 3 minutes", "Golems, wolves and a ravager. Stay alive for 3 minutes!", Category.SURVIVE, 3,
+                state0(3600)).onStart = horde(EntityType.IRON_GOLEM, EntityType.IRON_GOLEM, EntityType.RAVAGER, EntityType.WOLF, EntityType.WOLF, EntityType.WOLF, EntityType.WOLF, EntityType.WOLF, EntityType.WOLF, EntityType.VINDICATOR, EntityType.VINDICATOR);
+        CLASSIC = add("classic", "Classic Speedrun", "Beat the game: kill the Ender Dragon. Deaths don't end the run.", Category.CLASSIC, 3,
+                statUp(Stats.KILLED.getOrCreateStat(EntityType.ENDER_DRAGON)));
+        for (String s : ExtraList.OBTAIN) extra(s, Category.OBTAIN);
+        for (String s : ExtraList.CRAFT) extra(s, Category.CRAFT);
+        for (String s : ExtraList.KILL) extra(s, Category.KILL);
+        for (String s : ExtraList.EAT) extra(s, Category.EAT);
         add("damage_mob", "Take damage from a mob", "Get hurt by any mob.", Category.DAMAGE, 1,
                 state(p -> p.getRecentDamageSource() != null && p.getRecentDamageSource().getAttacker() != null && p.hurtTime > 0));
         add("damage_fall", "Take fall damage", "Fall and get hurt.", Category.DAMAGE, 1,
@@ -183,6 +212,7 @@ public final class Challenges {
                     net.minecraft.entity.mob.MobEntity m = (net.minecraft.entity.mob.MobEntity) e;
                     m.initialize(w, w.getLocalDifficulty(m.getBlockPos()), net.minecraft.entity.SpawnReason.EVENT, null, null);
                     m.setTarget(p);
+                    if (m instanceof net.minecraft.entity.mob.Angerable) ((net.minecraft.entity.mob.Angerable) m).chooseRandomAngerTime();
                 }
                 w.spawnEntity(e);
             }
