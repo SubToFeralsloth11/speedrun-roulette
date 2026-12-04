@@ -31,7 +31,9 @@ public class ChallengeScreen extends Screen {
         addRenderableWidget(Button.builder(lit(autoLabel()), b -> {
             RunManager.autoNext = !RunManager.autoNext; RunManager.save(); b.setMessage(lit(autoLabel()));
         }).bounds(bx, by + 110, bw, 20).build());
-        int y = by + 164;
+        addRenderableWidget(Button.builder(lit("§dPick Item / Mob..."), b -> minecraft.gui.setScreen(new CustomPickScreen(this)))
+                .bounds(bx, by + 150, bw, 16).build());
+        int y = by + 180;
         for (Challenge.Category c : Challenge.Category.values()) {
             if (y + 14 > height - 4) break;
             addRenderableWidget(Button.builder(lit(catLabel(c)), b -> {
@@ -69,7 +71,7 @@ public class ChallengeScreen extends Screen {
         Fx.rainbow(c, "SPEEDRUN ROULETTE", 0, 0, 1);
         c.pop();
         c.text("§8[§e" + RouletteClient.startKey.getTranslatedKeyMessage().getString() + "§8] §7start  §8[§e" + RouletteClient.pauseKey.getTranslatedKeyMessage().getString() + "§8] §7pause  §8[§e" + RouletteClient.listKey.getTranslatedKeyMessage().getString() + "§8] §7menu  §8[§e" + RouletteClient.hudKey.getTranslatedKeyMessage().getString() + "§8] §7HUD", 150, 12, 0xFFFFFFFF);
-        c.text("§6Categories", 10, 186, 0xFFFFFFFF);
+        c.text("§6Categories", 10, 203, 0xFFFFFFFF);
         MenuView.render(c, LIST_X, 30, width - LIST_X - 10, height - 40, mx, my, scroll);
     }
 }

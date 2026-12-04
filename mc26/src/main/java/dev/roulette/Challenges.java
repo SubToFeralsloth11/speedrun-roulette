@@ -69,10 +69,15 @@ public final class Challenges {
     static String id(Item i) { return BuiltInRegistries.ITEM.getKey(i).getPath(); }
     static String id(EntityType<?> e) { return BuiltInRegistries.ENTITY_TYPE.getKey(e).getPath(); }
 
-    static void obtain(Item item, String name, int d) { add("obtain_" + id(item), "Obtain " + name, "Get " + name + " into your inventory.", Category.OBTAIN, d, hasMore(item)); }
+    static void obtain(Item item, String name, int d) { ALL.add(obtainOf(item, name, d)); }
     static void craft(Item item, String name, int d) { add("craft_" + id(item), "Craft " + name, "Craft a " + name + ".", Category.CRAFT, d, statUp(Stats.ITEM_CRAFTED.get(item))); }
-    static void kill(EntityType<?> e, String name, int d) { add("kill_" + id(e), "Kill a " + name, "Slay a " + name + ".", Category.KILL, d, statUp(Stats.ENTITY_KILLED.get(e))); }
-    static void killedBy(EntityType<?> e, String name, int d) { add("die_" + id(e), "Get killed by a " + name, "Let a " + name + " kill you.", Category.DIE, d, statUp(Stats.ENTITY_KILLED_BY.get(e))); }
+    static void kill(EntityType<?> e, String name, int d) { ALL.add(killOf(e, name, d)); }
+    static void killedBy(EntityType<?> e, String name, int d) { ALL.add(killedByOf(e, name, d)); }
+
+    /** Challenge factories that do not touch {@link #ALL}; also used by the custom picker. */
+    static Challenge obtainOf(Item item, String name, int d) { return new Challenge("obtain_" + id(item), "Obtain " + name, "Get " + name + " into your inventory.", Category.OBTAIN, d, hasMore(item)); }
+    static Challenge killOf(EntityType<?> e, String name, int d) { return new Challenge("kill_" + id(e), "Kill a " + name, "Slay a " + name + ".", Category.KILL, d, statUp(Stats.ENTITY_KILLED.get(e))); }
+    static Challenge killedByOf(EntityType<?> e, String name, int d) { return new Challenge("die_" + id(e), "Get killed by a " + name, "Let a " + name + " kill you.", Category.DIE, d, statUp(Stats.ENTITY_KILLED_BY.get(e))); }
     static void eat(Item item, String name, int d) { add("eat_" + id(item), "Eat " + name, "Eat some " + name + ".", Category.EAT, d, statUp(Stats.ITEM_USED.get(item))); }
     static void dim(ResourceKey<Level> key, String name, int d) {
         add("enter_" + key.identifier().getPath(), "Enter the " + name, "Travel to the " + name + ".", Category.DIMENSION, d, state(p -> p.level().dimension() == key));
